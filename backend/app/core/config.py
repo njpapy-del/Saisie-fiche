@@ -10,8 +10,17 @@ class Settings(BaseSettings):
     DEBUG: bool = False
 
     # Database
+    # Railway fournit postgresql:// — on le convertit en postgresql+asyncpg://
     DATABASE_URL: str = "postgresql+asyncpg://fiches_user:fiches_pass@db:5432/fiches_terrain"
     DATABASE_SYNC_URL: str = "postgresql://fiches_user:fiches_pass@db:5432/fiches_terrain"
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def fix_async_db_url(cls, v: str) -> str:
+        """Railway donne postgresql://, asyncpg veut postgresql+asyncpg://"""
+        if v and v.startswith("postgresql://"):
+            return v.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return v
 
     # JWT
     SECRET_KEY: str = "change-me-in-production-use-openssl-rand-hex-32"
