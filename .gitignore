@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Environnement — NE PAS committer les secrets
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Vite build (généré via npm run build)
+frontend/dist/
+frontend/.vite/
+
+# Static servi par FastAPI (copie de frontend/dist)
+backend/static/
+
+# DB locale
+*.db
+*.sqlite3
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log

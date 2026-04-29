@@ -1,0 +1,72 @@
+version: '3.9'
+
+services:
+  # ─── Base de données ───────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fiches_terrain
+      POSTGRES_USER: fiches_user
+      POSTGRES_PASSWORD: fiches_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5433:5432"     # 5433 pour éviter conflit avec LNAYCRM sur 5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fiches_user -d fiches_terrain"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Backend FastAPI ───────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://fiches_user:fiches_pass@db:5432/fiches_terrain
+      DATABASE_SYNC_URL: postgresql://fiches_user:fiches_pass@db:5432/fiches_terrain
+    ports:
+      - "8010:8000"     # port 8010 pour isoler de LNAYCRM
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # ─── Frontend React ────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3030:80"       # port 3030 pour isoler
+    depends_on:
+      - backend
+
+  # ─── Frontend dev (optionnel) ──────────────────────────────────
+  frontend-dev:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    command: sh -c "npm install && npm run dev -- --host"
+    environment:
+      VITE_API_URL: http://localhost:8010/api
+    profiles: ["dev"]
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: fiches-terrain-net    # réseau isolé, pas de collision avec LNAYCRM
